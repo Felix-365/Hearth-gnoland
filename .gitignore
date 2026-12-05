@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.vite/
+.env
+.env.*
+!.env.example
+*.log
+*.key
+*.pem
+*.mnemonic
+*.seed
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
