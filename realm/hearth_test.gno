@@ -7,10 +7,10 @@ import (
 )
 
 var (
-	testOwner    = address("g125em6arxsnj49vx35f0n0z34putv5ty3376fg5")
-	testGuardian = address("g1juz2yxmdsa6audkp6ep9vfv80c8p5u76e03vvh")
+	testOwner     = address("g125em6arxsnj49vx35f0n0z34putv5ty3376fg5")
+	testGuardian  = address("g1juz2yxmdsa6audkp6ep9vfv80c8p5u76e03vvh")
 	testGuardian2 = address("g1wdjkuer9wgc47h6lta047h6lta047h6l56jtjc")
-	testNewOwner = address("g1wfjkx6tsd9jkuap3ta047h6lta047h6lkk20gv")
+	testNewOwner  = address("g1wfjkx6tsd9jkuap3ta047h6lta047h6lkk20gv")
 )
 
 func TestVaultCreationAndAuthorization(cur realm, t *testing.T) {
@@ -73,7 +73,7 @@ func TestGuardianManagementAndThresholdValidation(cur realm, t *testing.T) {
 func TestDepositAndWithdrawActualUgnot(cur realm, t *testing.T) {
 	resetTestState()
 	createTestVault(cur)
-	realmAddress := chain.PackageAddress("gno.land/r/dev/hearth")
+	realmAddress := chain.PackageAddress("gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth")
 	deposit := chain.NewCoins(chain.NewCoin(ugnotDenom, 5000))
 	testing.IssueCoins(realmAddress, deposit)
 	testing.SetOriginSend(deposit)
@@ -171,7 +171,7 @@ func TestRecoveryCancellationAndUnauthorizedApproval(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(testGuardian))
 	requestID := InitiateRecovery(cross(cur), testOwner, testNewOwner)
 
-	realmAddress := chain.PackageAddress("gno.land/r/dev/hearth")
+	realmAddress := chain.PackageAddress("gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth")
 	testing.IssueCoins(realmAddress, chain.NewCoins(chain.NewCoin(ugnotDenom, 10)))
 	getVault(testOwner).Balance = 10
 	testing.SetRealm(testing.NewUserRealm(testOwner))
@@ -250,7 +250,7 @@ func TestRecoveryTimeoutReleasesWithdrawals(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(testGuardian2))
 	ApproveRecovery(cross(cur), testOwner, requestID, testNewOwner)
 
-	realmAddress := chain.PackageAddress("gno.land/r/dev/hearth")
+	realmAddress := chain.PackageAddress("gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth")
 	testing.IssueCoins(realmAddress, chain.NewCoins(chain.NewCoin(ugnotDenom, 100)))
 	getVault(testOwner).Balance = 100
 	testing.SetRealm(testing.NewUserRealm(testOwner))

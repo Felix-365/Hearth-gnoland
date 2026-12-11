@@ -1,0 +1,13 @@
+Hearth is a Gno.land social recovery vault. Losing access to a self-custody wallet can put its assets at risk. Hearth explores a safeguard based on trusted guardians, a shared approval threshold, and a security delay.
+
+First, this is a local-only demo. Every identity, balance and action you see is simulated. This walkthrough does not connect to Adena or the Onyx RPC, sign transactions or change deployed state.
+
+On the dashboard, we create a sample vault. The form creates only a local record. The vault page then shows its deterministic sample balance after a simulated deposit of one point two five GNOT. Selecting deposit changes the sample state only; it does not transfer funds. Next, two sample guardians are added, and the threshold is set to two of two. The guardian form adds two demo entries. The Recovery screen shows a sample request for a new owner address, with the initiating guardian as the first simulated approval, followed by the second guardian's approval. Once the sample quorum is reached, the demo manually advances its simulated one-hundred-block challenge delay. The interface then marks the sample recovery complete and changes the displayed owner locally. No wallet signs this action; nothing is broadcast or executed on-chain.
+
+The Settings screen shows the project's Onyx-1 chain and deployed Hearth realm references, alongside its React, TypeScript and Vite frontend. This is static project information; no live RPC lookup was performed for this recording. Adena currently fails before the connection approval popup and is not used in this demo.
+
+The frontend is built with React and TypeScript and served by Vite; the Gno realm contains the contract logic. The live application can request read-only data from the Onyx RPC when it is available, but this recording does not show a successful live lookup.
+
+On-chain, Hearth's realm—not this walkthrough—enforces authorization, guardians, threshold approvals and recovery delays. The recorded completion is local only. For current deployment state, use a fresh read-only lookup in the live application.
+
+Hearth. Your assets. Your guardians. Your recovery.

@@ -10,18 +10,18 @@ import (
 )
 
 const (
-	ugnotDenom          = "ugnot"
-	recoveryDelayBlocks = int64(100)
-	recoveryTimeoutBlocks = int64(500)
+	ugnotDenom             = "ugnot"
+	recoveryDelayBlocks    = int64(100)
+	recoveryTimeoutBlocks  = int64(500)
 	recoveryCooldownBlocks = int64(100)
 )
 
 type Vault struct {
-	Owner     address
-	Guardians []address
-	Threshold int
-	Balance   int64
-	Recovery  *Recovery
+	Owner                     address
+	Guardians                 []address
+	Threshold                 int
+	Balance                   int64
+	Recovery                  *Recovery
 	RecoverySequence          int64
 	RecoveryCooldownStartedAt int64
 	RecoveryCooldownActive    bool

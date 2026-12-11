@@ -1,14 +1,18 @@
 # Hearth Architecture
 
-The initial vault foundation is one Gno realm. A future client can use the
-following data path:
+The vault foundation is one Gno realm with a React client. The intended data
+path is:
 
 ```text
 React frontend <-> Gno RPC <-> Hearth realm
 ```
 
-Adena is intended to sign and broadcast transactions; this repository never
-stores wallet keys or seed phrases.
+Adena is the intended browser signer; this repository never stores wallet keys
+or seed phrases. The realm is deployed at the configured address-based Onyx
+namespace. Adena currently fails during `AddEstablish` before approval, so the
+frontend's transaction signing path is not available for the demonstration.
+Read-only queries continue through the public Onyx RPC; the local CLI workflow
+is documented separately.
 
 ## Realm behavior
 

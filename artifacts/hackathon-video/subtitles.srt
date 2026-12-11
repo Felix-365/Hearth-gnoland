@@ -1,0 +1,111 @@
+﻿1
+00:00:00,000 --> 00:00:03,004
+Hearth is a Gno.land social recovery vault.
+
+2
+00:00:03,124 --> 00:00:07,113
+Losing access to a self-custody wallet can put its assets at risk.
+
+3
+00:00:07,233 --> 00:00:13,501
+Hearth explores a safeguard based on trusted guardians, a shared approval threshold, and a security delay.
+
+4
+00:00:13,801 --> 00:00:16,580
+First, this is a local-only demo.
+
+5
+00:00:16,700 --> 00:00:20,364
+Every identity, balance and action you see is simulated.
+
+6
+00:00:20,484 --> 00:00:26,802
+This walkthrough does not connect to Adena or the Onyx RPC, sign transactions or change deployed state.
+
+7
+00:00:27,102 --> 00:00:30,156
+On the dashboard, we create a sample vault.
+
+8
+00:00:30,276 --> 00:00:32,725
+The form creates only a local record.
+
+9
+00:00:32,845 --> 00:00:39,328
+The vault page then shows its deterministic sample balance after a simulated deposit of one point two five GNOT.
+
+10
+00:00:39,448 --> 00:00:44,482
+Selecting deposit changes the sample state only; it does not transfer funds.
+
+11
+00:00:44,602 --> 00:00:49,440
+Next, two sample guardians are added, and the threshold is set to two of two.
+
+12
+00:00:49,560 --> 00:00:52,309
+The guardian form adds two demo entries.
+
+13
+00:00:52,429 --> 00:01:01,382
+The Recovery screen shows a sample request for a new owner address, with the initiating guardian as the first simulated approval, followed by the second guardian's approval.
+
+14
+00:01:01,502 --> 00:01:07,590
+Once the sample quorum is reached, the demo manually advances its simulated one-hundred-block challenge delay.
+
+15
+00:01:07,710 --> 00:01:12,638
+The interface then marks the sample recovery complete and changes the displayed owner locally.
+
+16
+00:01:12,758 --> 00:01:17,517
+No wallet signs this action; nothing is broadcast or executed on-chain.
+
+17
+00:01:17,817 --> 00:01:25,845
+The Settings screen shows the project's Onyx-1 chain and deployed Hearth realm references, alongside its React, TypeScript and Vite frontend.
+
+18
+00:01:25,965 --> 00:01:31,438
+This is static project information; no live RPC lookup was performed for this recording.
+
+19
+00:01:31,558 --> 00:01:36,267
+Adena currently fails before the connection approval popup and is not used in this demo.
+
+20
+00:01:36,567 --> 00:01:42,460
+The frontend is built with React and TypeScript and served by Vite; the Gno realm contains the contract logic.
+
+21
+00:01:42,580 --> 00:01:50,573
+The live application can request read-only data from the Onyx RPC when it is available, but this recording does not show a successful live lookup.
+
+22
+00:01:50,873 --> 00:01:57,976
+On-chain, Hearth's realm—not this walkthrough—enforces authorization, guardians, threshold approvals and recovery delays.
+
+23
+00:01:58,096 --> 00:02:00,620
+The recorded completion is local only.
+
+24
+00:02:00,740 --> 00:02:05,578
+For current deployment state, use a fresh read-only lookup in the live application.
+
+25
+00:02:05,878 --> 00:02:07,083
+Hearth.
+
+26
+00:02:07,203 --> 00:02:08,732
+Your assets.
+
+27
+00:02:08,852 --> 00:02:10,426
+Your guardians.
+
+28
+00:02:10,546 --> 00:02:12,091
+Your recovery.

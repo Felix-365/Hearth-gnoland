@@ -28,9 +28,10 @@ GNOROOT="$HOME/.gno/src/gno" "$HOME/.gno/bin/gnodev" local \
   -root "$HOME/.gno/src/gno" .
 ```
 
-The realm package path is `gno.land/r/dev/hearth`. The local node exposes RPC
-on `127.0.0.1:26657` and Gnoweb on `127.0.0.1:8888`. Stop `gnodev` with
-`Ctrl+C`.
+The realm package path is
+`gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth`. The local node
+exposes RPC on `127.0.0.1:26657` and Gnoweb on `127.0.0.1:8888`. Stop `gnodev`
+with `Ctrl+C`.
 
 ## Vault call behavior
 
