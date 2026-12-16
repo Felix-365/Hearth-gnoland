@@ -88,28 +88,70 @@ The following signatures are exported by `realm/hearth.gno`:
   unsubscribe method; the app keeps one provider hook and removes its local
   listener during effect cleanup. Disconnect clears only the page's local
   wallet state; it does not claim to disconnect Adena itself.
+- A connected wallet session stores only a last-activity timestamp in
+  `sessionStorage` and expires after 45 minutes of inactivity. On refresh,
+  Hearth checks `GetAccount` and `GetNetwork` with Adena before restoring the
+  account; the stored timestamp is not treated as proof of wallet permission.
+  Account/network changes clear or reload the active vault state. No wallet
+  credentials are persisted.
 - Transactions use Adena `DoContract` with a `/vm.m_call` message containing
   `caller`, `send`, `pkg_path`, `func`, and string `args`. Deposits attach
   `<microGnot>ugnot`; withdrawal amounts are converted to microGNOT without
-  floating-point arithmetic. A synchronous in-flight guard blocks duplicate
-  submissions. Before each request the app re-reads the selected account and
-  network. A transaction is accepted only when Adena reports a successful
-  response envelope and both `checkTx.code` and `deliverTx.code` are zero; the
-  hash and height are read from `DoContract().data`.
+  floating-point arithmetic. Before each request the app re-reads the selected
+  account and network and persists a non-sensitive transaction hold to prevent
+  duplicate submissions after an ambiguous response. Adena's snake_case
+  `check_tx`/`deliver_tx` commit response, compatible camelCase/code results,
+  and hash-only response variants are parsed. Missing optional fields do not
+  imply failure. An explicit CheckTx error is a submission failure; a
+  DeliverTx error is an on-chain failure; a successful DeliverTx is confirmed.
+  Hash-only or otherwise incomplete responses remain pending until checked.
+- When a hash is available, Hearth queries Onyx `tx` with base64-encoded hash
+  bytes. If transaction indexing cannot find it and Adena provided a block
+  height, Hearth verifies the hash against the block's transactions and reads
+  the matching `block_results` delivery result. Pending or unavailable RPC
+  status is polled with increasing intervals for a configurable maximum of
+  three minutes. The requests have a timeout and are cancelled on component
+  unmount or account change. A final success or on-chain failure clears the
+  transaction hold automatically and refreshes the relevant vault; unresolved
+  status keeps the hold active and blocks retries. Manual verification and
+  clearing are available only as fallbacks after the automatic checks stop.
 - Read-only calls use Gno's `abci_query` JSON-RPC method with
   `vm/qeval_json` and the documented `<pkgpath>.<expression>` data form.
-  Returned Amino `TypedValue` fields decode fixed-width integers from `N` and
+  The RPC wraps return values in a JSON object with a `results` array; the
+  frontend unwraps that field before decoding Amino `TypedValue` values.
+  Returned Amino fields decode fixed-width integers from `N` and
   Gno `int` values from `V.StringValue`; malformed values are rejected rather
   than defaulted. The RPC omits numeric payloads for zero-valued primitives;
   these canonical omitted zero values decode as zero. Guardian addresses are
   collected from the returned value/object graph, with nil slices treated as
   empty.
-- The transaction code path is wired to the exact realm exports, but has not
-  been successfully signed or broadcast through Adena on Onyx. Browser
-  connection currently fails during `AddEstablish` with error 9000 before an
-  approval popup appears. Unit tests use mock wallet responses and do not
-  broadcast transactions. The CLI-assisted demonstration instructions are in
+- The transaction code path is wired to the realm exports. It reports success
+  only after a successful commit delivery or an Onyx transaction query confirms
+  execution. Unit tests use mock wallet/RPC responses and do not broadcast
+  transactions. The CLI-assisted demonstration instructions are in
   [the hackathon demo guide](hackathon-demo.md).
 - The realm does not expose a recent-activity feed or remaining recovery
   block counts. The UI states these limitations rather than synthesizing
   activity or a countdown.
+
+## Railway Website deployment
+
+The frontend is a static React/Vite application. It calls the public Onyx RPC
+from the user's browser and uses Adena for wallet-approved transactions; it
+does not require a backend service or database.
+
+For Railway, create one **Website** service from
+`Felix-365/Hearth-gnoland`, deploy the `main` branch, and set its root directory
+to `/frontend`. Use `npm run build` as the build command and `dist` as the
+static output directory. Select **Static site** (or leave Website type on
+**Detected**); no start command is needed. Railway's Vite detection handles
+the current app, whose page navigation is React state rather than pathname
+routes. If pathname-based client routes are added later, configure
+`index.html` as the Website fallback file.
+
+No Railway environment variables are required. The Onyx RPC URL, chain ID,
+realm path, and denomination in `src/config.ts` are public client settings,
+not secrets. Wallet credentials are never part of the deployment. See
+Railway's [Websites](https://docs.railway.com/websites) and
+[monorepo](https://docs.railway.com/deployments/monorepo) documentation for
+service and root-directory settings.

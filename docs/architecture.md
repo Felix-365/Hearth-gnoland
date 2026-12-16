@@ -7,12 +7,11 @@ path is:
 React frontend <-> Gno RPC <-> Hearth realm
 ```
 
-Adena is the intended browser signer; this repository never stores wallet keys
-or seed phrases. The realm is deployed at the configured address-based Onyx
-namespace. Adena currently fails during `AddEstablish` before approval, so the
-frontend's transaction signing path is not available for the demonstration.
-Read-only queries continue through the public Onyx RPC; the local CLI workflow
-is documented separately.
+Adena is the browser signer; this repository never stores wallet keys or seed
+phrases. The realm is deployed at the configured address-based Onyx namespace.
+The frontend reads through the public Onyx RPC and submits contract calls only
+after a connected wallet approves them in Adena. The local CLI workflow is
+documented separately.
 
 ## Realm behavior
 

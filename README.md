@@ -1,4 +1,4 @@
-# Hearth
+# Hearth-gnoland
 
 Hearth is a self-custody native-GNOT vault for Gno.land. It addresses the risk
 of losing access to assets when a single owner key is lost by allowing a
@@ -13,8 +13,7 @@ that reads live realm data through the Onyx RPC.
 - Gno realm and local development toolchain
 - Gno RPC
 - React, TypeScript, and Vite frontend
-- Adena wallet integration (currently failing before the approval popup;
-  details and the CLI-assisted demo workflow are documented below)
+- Adena wallet integration for user-approved Onyx transactions
 
 ## How it works
 
@@ -49,9 +48,8 @@ See [Local development](docs/local-development.md) and [Architecture](docs/archi
 
 The frontend lives in `frontend/`. It reads vault state from Onyx without
 inventing data. The Recovery page's owner-address lookup can be used for
-read-only inspection without connecting a wallet. Transaction signing through
-Adena is currently unavailable: `AddEstablish` fails with error 9000 before an
-approval popup appears. Do not treat the wallet integration as working.
+read-only inspection without connecting a wallet. The live app uses Adena for
+user-approved contract transactions; test runs do not broadcast transactions.
 
 For a no-wallet walkthrough, run the frontend and open
 `http://localhost:5174/?demo=1` (or append `?demo=1` to the Vite URL it prints).

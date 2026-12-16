@@ -6,9 +6,17 @@ import {
   subscribeAdenaChanges,
   type AdenaAccount,
   type AdenaNetwork,
+  type AdenaTransactionResult,
 } from "./adena";
 import { addressPattern, config } from "./config";
-import { checkRealm, checkRpc, readVault, type VaultData } from "./gno";
+import {
+  checkRealm,
+  checkRpc,
+  readVault,
+  waitForTransaction,
+  type TransactionVerification,
+  type VaultData,
+} from "./gno";
 import {
   parseThreshold,
   synchronizeThreshold,
@@ -21,6 +29,16 @@ import {
   clearAfterSuccess,
   LatestRequestTracker,
 } from "./reliability";
+import {
+  clearPendingTransaction,
+  clearWalletSession,
+  clearPendingTransactionForOutcome,
+  readPendingTransaction,
+  readWalletSession,
+  savePendingTransaction,
+  saveWalletSession,
+  type PendingTransaction,
+} from "./walletSession";
 
 type Page = "Dashboard" | "Vault" | "Guardians" | "Recovery" | "Settings";
 type Wallet = { account: AdenaAccount; network: AdenaNetwork };
@@ -138,6 +156,16 @@ export default function App() {
   const txInFlight = useRef(false);
   const [txMessage, setTxMessage] = useState("");
   const [txError, setTxError] = useState("");
+  const [txPendingMessage, setTxPendingMessage] = useState("");
+  const [txVerificationBusy, setTxVerificationBusy] = useState(false);
+  const [pendingTransaction, setPendingTransaction] = useState<PendingTransaction | null>(() => {
+    const stored = readPendingTransaction();
+    return stored.kind === "pending" ? stored.transaction : null;
+  });
+  const [pendingStorageBlocked, setPendingStorageBlocked] = useState(() => {
+    const stored = readPendingTransaction();
+    return stored.kind === "invalid" || stored.kind === "unavailable";
+  });
   const [guardianAddress, setGuardianAddress] = useState("");
   const [thresholdForm, setThresholdForm] = useState<ThresholdFormState>({
     owner: null,
@@ -152,9 +180,17 @@ export default function App() {
   const [newOwner, setNewOwner] = useState("");
   const walletRef = useRef(wallet);
   walletRef.current = wallet;
+  const pendingTransactionRef = useRef(pendingTransaction);
+  pendingTransactionRef.current = pendingTransaction;
   const mountedRef = useRef(false);
   const vaultReadTracker = useRef(new LatestRequestTracker());
   const pendingVaultReads = useRef(new Map<string, PendingVaultRead>());
+  const transactionVerificationRequests = useRef(
+    new Map<
+      string,
+      { promise: Promise<TransactionVerification>; controller: AbortController }
+    >(),
+  );
 
   const connected = wallet !== null;
   const networkMatches =
@@ -165,7 +201,9 @@ export default function App() {
     networkMatches &&
     rpcStatus === "online" &&
     realmAvailable === true &&
-    !txBusy;
+    !txBusy &&
+    !pendingTransaction &&
+    !pendingStorageBlocked;
   const currentVault =
     wallet && vault?.owner === wallet.account.address ? vault : null;
   const isOwnerVault = Boolean(
@@ -252,12 +290,127 @@ export default function App() {
     [],
   );
 
+  const savePendingAttempt = (transaction: PendingTransaction): boolean => {
+    if (!savePendingTransaction(transaction)) return false;
+    pendingTransactionRef.current = transaction;
+    setPendingTransaction(transaction);
+    setPendingStorageBlocked(false);
+    return true;
+  };
+
+  const releasePendingAttempt = (
+    id: string,
+    outcome: "confirmed" | "failed-on-chain" | "submission-failed" | "manual-review",
+  ): boolean => {
+    if (!clearPendingTransactionForOutcome(id, outcome)) return false;
+    pendingTransactionRef.current = null;
+    setPendingTransaction(null);
+    setPendingStorageBlocked(false);
+    return true;
+  };
+
+  const verifyPendingAttempt = useCallback(
+    (transaction: PendingTransaction): Promise<TransactionVerification> => {
+      const hash = transaction.hash;
+      if (!hash) {
+        return Promise.resolve({
+          status: "unavailable",
+          message: "Adena did not return a transaction hash; its status cannot be queried yet.",
+        });
+      }
+      const currentRequest = transactionVerificationRequests.current.get(transaction.id);
+      if (currentRequest) return currentRequest.promise;
+      const controller = new AbortController();
+      const request = (async () => {
+        setTxVerificationBusy(true);
+        try {
+          const outcome = await waitForTransaction(hash, transaction.height, {
+            signal: controller.signal,
+          });
+          if (controller.signal.aborted) return outcome;
+          if (outcome.status === "confirmed" || outcome.status === "failed-on-chain") {
+            if (!releasePendingAttempt(transaction.id, outcome.status)) {
+              setTxPendingMessage(
+                "Onyx returned a final result, but Hearth could not clear the local transaction hold. Do not retry until it is resolved.",
+              );
+              return outcome;
+            }
+            setTxPendingMessage("");
+            if (outcome.status === "confirmed") {
+              setTxError("");
+              setTxMessage(
+                `Transaction ${hash} confirmed on Onyx at block ${outcome.height ?? transaction.height ?? "unknown"}.`,
+              );
+              void refreshVault(transaction.owner, transaction.recoveryLookup, true);
+            } else {
+              setTxMessage("");
+              setTxError(`Transaction failed on-chain: ${outcome.message}`);
+              void refreshVault(transaction.owner, transaction.recoveryLookup, true);
+            }
+          } else {
+            setTxPendingMessage(
+              "Transaction status could not yet be verified after automatic checks. Your transaction is protected against duplicate submission. Check again if it remains unresolved.",
+            );
+          }
+          return outcome;
+        } finally {
+          if (
+            transactionVerificationRequests.current.get(transaction.id)?.controller ===
+            controller
+          ) {
+            transactionVerificationRequests.current.delete(transaction.id);
+            if (mountedRef.current) setTxVerificationBusy(false);
+          } else if (transactionVerificationRequests.current.size === 0) {
+            if (mountedRef.current) setTxVerificationBusy(false);
+          }
+        }
+      })();
+      transactionVerificationRequests.current.set(transaction.id, {
+        promise: request,
+        controller,
+      });
+      return request;
+    },
+    [refreshVault],
+  );
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
       vaultReadTracker.current.invalidate("primary");
       vaultReadTracker.current.invalidate("lookup");
+    };
+  }, []);
+
+  useEffect(() => {
+    const session = readWalletSession();
+    if (session.kind === "expired") {
+      setWalletMessage("Wallet session expired. Reconnect Adena to continue.");
+      return;
+    }
+    if (session.kind !== "active") return;
+    let active = true;
+    setWalletBusy(true);
+    getAdenaState()
+      .then((state) => {
+        if (!active) return;
+        saveWalletSession();
+        setWallet(state);
+        setWalletMessage("Adena wallet session restored and verified.");
+        setWalletMessageIsError(false);
+      })
+      .catch(() => {
+        if (!active) return;
+        clearWalletSession();
+        setWalletMessage("The saved wallet session could not be verified. Reconnect Adena.");
+        setWalletMessageIsError(true);
+      })
+      .finally(() => {
+        if (active) setWalletBusy(false);
+      });
+    return () => {
+      active = false;
     };
   }, []);
 
@@ -307,6 +460,52 @@ export default function App() {
   }, [wallet, refreshVault]);
 
   useEffect(() => {
+    if (!wallet) return;
+    const saved = readWalletSession();
+    let expiresAt =
+      saved.kind === "active"
+        ? saved.expiresAt
+        : Date.now() + config.walletSessionDurationMs;
+    let lastTouch = Date.now();
+    let timer: number;
+    let active = true;
+    const expire = () => {
+      if (!active) return;
+      clearWalletSession();
+      vaultReadTracker.current.invalidate("primary");
+      setWallet(null);
+      setVault(null);
+      setWalletMessage("Wallet session expired. Reconnect Adena to continue.");
+      setWalletMessageIsError(true);
+    };
+    const scheduleExpiry = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(expire, Math.max(0, expiresAt - Date.now()));
+    };
+    const recordActivity = () => {
+      const now = Date.now();
+      if (now >= expiresAt) {
+        expire();
+        return;
+      }
+      if (now - lastTouch < 60_000) return;
+      lastTouch = now;
+      expiresAt = now + config.walletSessionDurationMs;
+      saveWalletSession(now);
+      scheduleExpiry();
+    };
+    scheduleExpiry();
+    window.addEventListener("pointerdown", recordActivity);
+    window.addEventListener("keydown", recordActivity);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", recordActivity);
+      window.removeEventListener("keydown", recordActivity);
+    };
+  }, [wallet]);
+
+  useEffect(() => {
     setThresholdForm((current) =>
       synchronizeThreshold(
         current,
@@ -329,6 +528,7 @@ export default function App() {
         const provider = window.adena;
         if (!provider) {
           if (active) {
+            clearWalletSession();
             setWallet(null);
             setWalletMessage("Adena is no longer available in this browser.");
             setWalletMessageIsError(true);
@@ -346,6 +546,7 @@ export default function App() {
           vaultReadTracker.current.invalidate("primary");
           setVault(null);
           setWallet({ account, network });
+          saveWalletSession();
           const networkMismatch =
             account.chainId !== config.chainId || network.chainId !== config.chainId;
           if (networkMismatch) {
@@ -367,6 +568,7 @@ export default function App() {
       } catch (error) {
         if (active) {
           vaultReadTracker.current.invalidate("primary");
+          clearWalletSession();
           setWallet(null);
           setVault(null);
           setWalletMessage(`Wallet connection needs attention: ${errorText(error)}`);
@@ -398,6 +600,7 @@ export default function App() {
       vaultReadTracker.current.invalidate("primary");
       setVault(null);
       setWallet(result);
+      saveWalletSession();
       setWalletMessage("Adena connected to Onyx testnet.");
     } catch (error) {
       setWalletMessage(errorText(error));
@@ -409,6 +612,7 @@ export default function App() {
 
   const disconnect = () => {
     vaultReadTracker.current.invalidate("primary");
+    clearWalletSession();
     setWallet(null);
     setVault(null);
     setLookupVault(null);
@@ -428,6 +632,12 @@ export default function App() {
       setTxError("Connect Adena to the Onyx testnet before submitting a transaction.");
       return false;
     }
+    if (pendingStorageBlocked || pendingTransactionRef.current) {
+      setTxError(
+        "A previous transaction is unresolved. Check its status before submitting another transaction.",
+      );
+      return false;
+    }
     if (rpcStatus !== "online") {
       setTxError("The Onyx RPC is unavailable. Transactions are disabled until it responds.");
       return false;
@@ -436,6 +646,8 @@ export default function App() {
       setTxBusy(true);
       setTxError("");
       setTxMessage("");
+      setTxPendingMessage("");
+      let attempt: PendingTransaction | null = null;
       try {
         const current = await getAdenaState();
         const accountChanged = current.account.address !== wallet.account.address;
@@ -456,26 +668,177 @@ export default function App() {
           setWallet(current);
           throw new Error(`Select the Onyx testnet (${config.chainId}) in Adena before continuing.`);
         }
-        const result = await sendRealmCall(
+        attempt = {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          owner: current.account.address,
+          func,
+          recoveryLookup,
+          startedAt: Date.now(),
+        };
+        if (!savePendingAttempt(attempt)) {
+          attempt = null;
+          throw new Error(
+            "Hearth could not save a transaction safety lock in this browser. No transaction was submitted.",
+          );
+        }
+
+        const result: AdenaTransactionResult = await sendRealmCall(
           current.account,
           current.network,
           func,
           args,
           send,
         );
-        setTxMessage(`Transaction ${result.hash} succeeded at block ${result.height}.`);
-        window.setTimeout(() => {
+        if ("hash" in result && result.hash) {
+          attempt = { ...attempt, hash: result.hash, height: result.height };
+          if (!savePendingAttempt(attempt)) {
+            setPendingStorageBlocked(true);
+            setTxPendingMessage(
+              "Adena returned a transaction hash, but Hearth could not update its safety lock. Do not retry; check the transaction status.",
+            );
+            return false;
+          }
+          setTxPendingMessage("Transaction submitted. Confirming on Onyx...");
+        }
+
+        if (result.status === "submission-failed") {
+          if (releasePendingAttempt(attempt.id, "submission-failed")) {
+            setTxError(`Transaction submission failed: ${result.message}`);
+          } else {
+            setPendingStorageBlocked(true);
+            setTxPendingMessage(
+              "Adena reported a submission failure, but Hearth could not clear its local safety lock.",
+            );
+          }
+          return false;
+        }
+        if (result.status === "rejected" || result.status === "unverified") {
+          setTxPendingMessage(
+            result.hash
+              ? "Transaction submitted. Confirming on Onyx..."
+              : `${result.message} Hearth cannot query Onyx without a transaction hash. The hold remains active to prevent an accidental duplicate.`,
+          );
+          return false;
+        }
+
+        if (result.hash) {
+          const verification = await verifyPendingAttempt(attempt);
+          if (verification.status === "confirmed") return true;
+          if (verification.status === "failed-on-chain") return false;
+          if (result.status !== "confirmed" && result.status !== "failed-on-chain") {
+            setTxPendingMessage(
+              `${verification.message} Hearth has not reported success or failure. Do not resubmit.`,
+            );
+            return false;
+          }
+        }
+
+        if (result.status === "confirmed") {
+          if (!releasePendingAttempt(attempt.id, "confirmed")) {
+            setPendingStorageBlocked(true);
+            setTxPendingMessage(
+              "Adena confirmed the transaction, but Hearth could not clear its local safety lock.",
+            );
+            return false;
+          }
+          setTxPendingMessage("");
+          setTxError("");
+          setTxMessage(
+            result.hash
+              ? `Transaction ${result.hash} confirmed by Adena's Onyx commit response.`
+              : "Transaction confirmed by Adena's Onyx commit response.",
+          );
           void refreshVault(refreshOwner, recoveryLookup, true);
-        }, 1800);
-        return true;
+          return true;
+        }
+
+        if (result.status === "failed-on-chain") {
+          releasePendingAttempt(attempt.id, "failed-on-chain");
+          setTxMessage("");
+          setTxError(`Transaction failed on-chain: ${result.message}`);
+          void refreshVault(refreshOwner, recoveryLookup, true);
+          return false;
+        }
+        return false;
       } catch (error) {
-        setTxError(errorText(error));
+        if (attempt) {
+          setTxPendingMessage(
+            `Transaction status could not be verified: ${errorText(error)} Do not resubmit until it is checked.`,
+          );
+        } else {
+          setTxError(errorText(error));
+        }
         return false;
       } finally {
         setTxBusy(false);
       }
     });
     return succeeded ?? false;
+  };
+
+  useEffect(() => {
+    if (!pendingTransaction?.hash) return;
+    if (wallet && wallet.account.address !== pendingTransaction.owner) return;
+    if (
+      wallet &&
+      (wallet.account.chainId !== config.chainId ||
+        wallet.network.chainId !== config.chainId)
+    ) {
+      return;
+    }
+    void verifyPendingAttempt(pendingTransaction);
+    return () => {
+      const active = transactionVerificationRequests.current.get(pendingTransaction.id);
+      if (active) {
+        active.controller.abort();
+        transactionVerificationRequests.current.delete(pendingTransaction.id);
+      }
+    };
+  }, [
+    pendingTransaction?.id,
+    pendingTransaction?.hash,
+    pendingTransaction?.height,
+    pendingTransaction?.owner,
+    wallet?.account.address,
+    wallet?.account.chainId,
+    wallet?.network.chainId,
+    wallet?.network.rpcUrl,
+    verifyPendingAttempt,
+  ]);
+
+  const checkPendingTransaction = () => {
+    const pending = pendingTransactionRef.current;
+    if (!pending) {
+      setTxPendingMessage("Hearth could not read the previous transaction hold.");
+      return;
+    }
+    if (!pending.hash) {
+      setTxPendingMessage(
+        "Adena returned no transaction hash, so Hearth cannot query Onyx yet. Check Adena or the Onyx explorer before clearing this hold.",
+      );
+      return;
+    }
+    void verifyPendingAttempt(pending);
+  };
+
+  const clearPendingTransactionAfterReview = () => {
+    const confirmed = window.confirm(
+      "Only continue if you have independently verified that this transaction cannot still execute or has already been resolved. Clearing the hold may allow a duplicate transaction. Clear it?",
+    );
+    if (!confirmed) return;
+    const pending = pendingTransactionRef.current;
+    const cleared = pending
+      ? releasePendingAttempt(pending.id, "manual-review")
+      : clearPendingTransaction();
+    if (!cleared) {
+      setTxError("Hearth could not clear the transaction hold in browser storage.");
+      return;
+    }
+    pendingTransactionRef.current = null;
+    setPendingTransaction(null);
+    setPendingStorageBlocked(false);
+    setTxPendingMessage("The transaction hold was cleared after your manual review.");
+    setTxMessage("");
   };
 
   const createVault = () => submitCall("CreateVault");
@@ -674,18 +1037,13 @@ export default function App() {
         </header>
 
         <main className="content">
-          <div className="notice notice-info" role="status">
-            <strong>Hackathon demo fallback:</strong> Adena currently fails during
-            connection with error 9000 before an approval popup appears. Read-only
-            Onyx queries use live chain data when the RPC is available. Use the
-            Recovery page to inspect a vault by owner address; CLI-assisted
-            transaction templates are documented for WSL and are not submitted
-            by this page.
-          </div>
           {(walletMessage ||
             rpcMessage ||
             txError ||
             txMessage ||
+            txPendingMessage ||
+            pendingTransaction ||
+            pendingStorageBlocked ||
             (realmAvailable === false && realmMessage)) && (
             <div className="notice-stack" aria-live="polite">
               {walletMessage && (
@@ -708,6 +1066,29 @@ export default function App() {
                 </div>
               )}
               {txMessage && <div className="notice notice-success">{txMessage}</div>}
+              {(txPendingMessage || pendingTransaction || pendingStorageBlocked) && (
+                <div className="notice notice-info">
+                  {txPendingMessage ||
+                    (pendingTransaction
+                      ? "A previous transaction is unresolved. Check its status before submitting another."
+                      : "Hearth cannot verify browser transaction storage. Transactions are disabled for safety.")}
+                  {pendingTransaction?.hash && (
+                    <button
+                      className="button button-secondary"
+                      onClick={checkPendingTransaction}
+                      disabled={txVerificationBusy}
+                    >
+                      {txVerificationBusy ? "Checking…" : "Check transaction status"}
+                    </button>
+                  )}
+                  <button
+                    className="button button-secondary"
+                    onClick={clearPendingTransactionAfterReview}
+                  >
+                    I verified it; clear hold
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -845,7 +1226,7 @@ function DashboardPage({
           <strong>Realm data unavailable</strong>
           <span>{realmMessage}</span>
           <small>
-            The target realm may not be deployed on Onyx yet. No sample balance or vault data is shown.
+            The live realm read failed. No sample balance or vault data is shown.
           </small>
         </div>
       )}

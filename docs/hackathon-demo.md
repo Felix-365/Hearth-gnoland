@@ -42,16 +42,16 @@ the public endpoint remains unavailable; do not substitute saved or sample data.
    open **Recovery**. Enter the owner address and choose **Load vault**. Only
    present the returned balance, guardians, threshold, and recovery status as
    live after a fresh lookup succeeds.
-3. The current Adena limitation is visible in the frontend: connection fails
-   during `AddEstablish` with error 9000 before an approval popup appears.
-   Do not claim browser-wallet signing has been tested successfully.
+3. Check the wallet status shown by the live frontend. A transaction is sent
+   only after the user initiates it and approves it in Adena; do not claim a
+   transaction occurred unless Adena reports successful execution.
 4. If demonstrating a contract interaction, use the simulation-only
    `gnokey` templates below from WSL. This guide contains no live-broadcast
    command and no command was run to submit a transaction.
-5. If a transaction is later separately approved and manually broadcast by the
-   operator, record the CLI-reported hash and block. Reload the owner in the
-   Recovery page and compare the resulting on-chain state. Do not present a
-   simulation as a committed transaction.
+5. If a transaction is approved and submitted through Adena, record its
+   reported hash and block. Reload the owner in the Recovery page and compare
+   the resulting on-chain state. Do not present a simulation as a committed
+   transaction.
 
 ## WSL `gnokey` call templates
 
@@ -110,12 +110,11 @@ call_hearth -func CancelRecovery
 call_hearth -func CompleteRecovery -args "$OWNER"
 ```
 
-These calls use the contract's real exports and only simulate. Check caller
+These CLI calls use the contract's real exports and only simulate. Check caller
 authorization, vault state, recovery delays/expiry, available funds, and
-simulated gas/deposit output before any future live transaction. A live
-transaction is a separate manual action requiring explicit owner authorization;
-it is intentionally not automated or included as an executable command here.
-Never use `CreateVault` for an address that already owns a vault.
+simulated gas/deposit output. The live frontend submits a real transaction only
+after a user initiates the action and approves it in Adena. Never use
+`CreateVault` for an address that already owns a vault.
 
 ### Verify state after a future live transaction
 
@@ -163,9 +162,9 @@ prove that a wallet signed or broadcast a transaction on Onyx.
   labelled local sample journey. Do not describe the sample balance or
   approvals as live.
 - **1:35-2:15 — Honest integration status:** show fresh Recovery-page data
-  only if a new Onyx lookup succeeds. State that Adena currently fails before
-  its approval popup; no wallet transaction has been verified. Explain that
-  the demo journey is local-only, not an on-chain recovery.
+  only if a new Onyx lookup succeeds. Report wallet and transaction status
+  from the live app; explain that the demo journey is local-only, not an
+  on-chain recovery.
 - **2:15-2:50 — Tests and close:** show actual test/build output and summarize
   what is deployed versus what remains unavailable.
 
@@ -174,8 +173,8 @@ unredacted terminal history in the recording.
 
 ## Submission evidence checklist
 
-- [ ] Short demo video (under three minutes) with the wallet limitation stated
-      accurately.
+- [ ] Short demo video (under three minutes) with the current wallet status
+      stated accurately.
 - [ ] Screenshot of `?demo=1` with the simulation label visible; keep it
       distinct from live Onyx evidence.
 - [ ] If available, screenshot of the Recovery page showing a successful live

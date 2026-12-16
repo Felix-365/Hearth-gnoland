@@ -30,10 +30,10 @@ function provider(overrides: Partial<AdenaProvider> = {}): AdenaProvider {
     GetNetwork: vi.fn().mockResolvedValue(success(networkData)),
     DoContract: vi.fn().mockResolvedValue(
       success({
-        hash: "tx-hash",
-        height: 123,
-        checkTx: { code: 0 },
-        deliverTx: { code: 0 },
+        hash: "a".repeat(64),
+        height: "123",
+        check_tx: { ResponseBase: { Error: null } },
+        deliver_tx: { ResponseBase: { Error: null } },
       }),
     ),
     ...overrides,
@@ -480,7 +480,7 @@ describe("Adena response envelopes", () => {
     await expect(connectAdena()).rejects.toThrow("Network unavailable.");
   });
 
-  it("uses the connected caller and extracts the committed nested result", async () => {
+  it("uses the connected caller and extracts Adena's snake_case commit result", async () => {
     const adena = provider();
     vi.stubGlobal("window", { adena });
 
@@ -492,7 +492,11 @@ describe("Adena response envelopes", () => {
         [],
         "250ugnot",
       ),
-    ).resolves.toEqual({ hash: "tx-hash", height: 123 });
+    ).resolves.toEqual({
+      status: "confirmed",
+      hash: "a".repeat(64),
+      height: "123",
+    });
 
     expect(adena.DoContract).toHaveBeenCalledWith({
       messages: [{
@@ -510,11 +514,11 @@ describe("Adena response envelopes", () => {
     });
   });
 
-  it("does not accept a transaction with a failed delivery result", async () => {
+  it("recognizes a transaction with a failed delivery result", async () => {
     const adena = provider({
       DoContract: vi.fn().mockResolvedValue(success({
-        hash: "tx-hash",
-        height: 123,
+        hash: "b".repeat(64),
+        height: "123",
         checkTx: { code: 0 },
         deliverTx: { code: 7, log: "insufficient funds" },
       })),
@@ -527,14 +531,20 @@ describe("Adena response envelopes", () => {
         networkData,
         "Withdraw",
       ),
-    ).rejects.toThrow("insufficient funds");
+    ).resolves.toEqual({
+      status: "failed-on-chain",
+      hash: "b".repeat(64),
+      height: "123",
+      message: "The transaction was included but failed on-chain: insufficient funds",
+    });
   });
 
-  it("rejects failed DoContract envelopes", async () => {
+  it("keeps an Adena transaction-rejection response ambiguous", async () => {
     const adena = provider({
       DoContract: vi.fn().mockResolvedValue({
         status: "failure",
-        code: 2001,
+        code: 4000,
+        type: "TRANSACTION_REJECTED",
         message: "User rejected the transaction.",
       }),
     });
@@ -546,7 +556,152 @@ describe("Adena response envelopes", () => {
         networkData,
         "CreateVault",
       ),
-    ).rejects.toThrow("User rejected the transaction.");
+    ).resolves.toMatchObject({
+      status: "rejected",
+      message: expect.stringContaining("cannot rule out a broadcast"),
+    });
+  });
+
+  it("recognizes Adena's typed rejection when the provider throws", async () => {
+    const rejection = Object.assign(new Error("Approval rejected."), {
+      type: "TRANSACTION_REJECTED",
+      status: "failure",
+    });
+    const adena = provider({
+      DoContract: vi.fn().mockRejectedValue(rejection),
+    });
+    vi.stubGlobal("window", { adena });
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Deposit",
+      ),
+    ).resolves.toMatchObject({
+      status: "rejected",
+      message: expect.stringContaining("cannot rule out a broadcast"),
+    });
+  });
+
+  it("accepts supported nested hash-only responses as submitted, not confirmed", async () => {
+    const hash = "c".repeat(64);
+    const adena = provider({
+      DoContract: vi.fn().mockResolvedValue(success({
+        result: {
+          tx_hash: hash,
+          height: 124,
+        },
+      })),
+    });
+    vi.stubGlobal("window", { adena });
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Deposit",
+      ),
+    ).resolves.toEqual({ status: "submitted", hash, height: "124" });
+  });
+
+  it("extracts a hash from the supported direct sync-result shape", async () => {
+    const hash = "d".repeat(64);
+    const adena = provider({
+      DoContract: vi.fn().mockResolvedValue({
+        status: "success",
+        code: 0,
+        hash,
+        data: "result-bytes",
+        Log: "",
+        error: null,
+      }),
+    });
+    vi.stubGlobal("window", { adena });
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Withdraw",
+      ),
+    ).resolves.toEqual({ status: "submitted", hash });
+  });
+
+  it("extracts a hash nested in an unexpected Adena error after possible submission", async () => {
+    const hash = "e".repeat(64);
+    const adena = provider({
+      DoContract: vi.fn().mockRejectedValue(Object.assign(
+        new Error("Adena has encountered an unexpected error."),
+        {
+          data: {
+            error: {
+              response: {
+                tx_response: { txHash: hash, height: "126" },
+              },
+            },
+          },
+        },
+      )),
+    });
+    vi.stubGlobal("window", { adena });
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Deposit",
+      ),
+    ).resolves.toEqual({ status: "submitted", hash, height: "126" });
+  });
+
+  it("does not treat incomplete or thrown provider responses as failed", async () => {
+    const incomplete = provider({
+      DoContract: vi.fn().mockResolvedValue(success({ data: "accepted" })),
+    });
+    vi.stubGlobal("window", { adena: incomplete });
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Deposit",
+      ),
+    ).resolves.toMatchObject({ status: "unverified" });
+
+    const thrown = provider({
+      DoContract: vi.fn().mockRejectedValue(new Error("provider disconnected")),
+    });
+    vi.stubGlobal("window", { adena: thrown });
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Withdraw",
+      ),
+    ).resolves.toMatchObject({
+      status: "unverified",
+      message: expect.stringContaining("may have been submitted"),
+    });
+  });
+
+  it("classifies explicit CheckTx rejection as a submission failure", async () => {
+    const adena = provider({
+      DoContract: vi.fn().mockResolvedValue(success({
+        check_tx: { code: 4, log: "insufficient fee" },
+      })),
+    });
+    vi.stubGlobal("window", { adena });
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        networkData,
+        "Deposit",
+      ),
+    ).resolves.toMatchObject({
+      status: "submission-failed",
+      message: expect.stringContaining("insufficient fee"),
+    });
   });
 
   it("removes app listeners when the subscription is cleaned up", () => {

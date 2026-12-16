@@ -658,7 +658,8 @@ function Settings() {
             enforces those rules on-chain.
           </p>
           <div className="notice notice-info">
-            Adena currently fails before its approval popup (error 9000). This demo does not use a wallet.
+            This isolated demo never connects to Adena or submits transactions.
+            Return to the live app to use the wallet and Onyx RPC.
           </div>
         </article>
       </section>
