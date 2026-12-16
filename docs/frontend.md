@@ -155,7 +155,7 @@ the current app, whose page navigation is React state rather than pathname
 routes. If pathname-based client routes are added later, configure
 `index.html` as the Website fallback file.
 
-No Railway environment variables are required. The Onyx RPC URL, chain ID,
+No Railway environment variables are required. The mainnet RPC URL, chain ID,
 realm path, and denomination in `src/config.ts` are public client settings,
 not secrets. Wallet credentials are never part of the deployment. See
 Railway's [Websites](https://docs.railway.com/websites) and
