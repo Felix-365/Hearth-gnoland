@@ -1,5 +1,9 @@
 # Hackathon Demo and Submission Guide
 
+> Historical Onyx testnet instructions and evidence. These commands do not
+> target production. Mainnet configuration and publication readiness are
+> documented in [mainnet deployment readiness](mainnet-deployment.md).
+
 ## Isolated simulated frontend walkthrough
 
 Start the frontend as described in [Frontend](frontend.md), then open the Vite

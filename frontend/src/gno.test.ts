@@ -180,7 +180,7 @@ describe("Gno Amino integer decoding", () => {
     });
   });
 
-  describe("Onyx transaction verification", () => {
+  describe("Gno.land mainnet transaction verification", () => {
     const hash = "a".repeat(64);
 
     it("recognizes an indexed transaction that succeeded", async () => {
@@ -200,7 +200,7 @@ describe("Gno Amino integer decoding", () => {
       });
     });
 
-    it("accepts base64 Adena hashes and queries Onyx with the encoded hash bytes", async () => {
+    it("accepts base64 Adena hashes and queries mainnet with the encoded hash bytes", async () => {
       const bytes = Uint8Array.from({ length: 32 }, (_, index) => index);
       const base64Hash = btoa(String.fromCharCode(...bytes));
       const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
@@ -237,7 +237,7 @@ describe("Gno Amino integer decoding", () => {
       });
     });
 
-    it("falls back to block and block-results when Onyx transaction indexing is off", async () => {
+    it("falls back to block and block-results when mainnet transaction indexing is off", async () => {
       const txBytes = new TextEncoder().encode("test transaction");
       const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", txBytes));
       const txHash = [...digest].map((byte) => byte.toString(16).padStart(2, "0")).join("");

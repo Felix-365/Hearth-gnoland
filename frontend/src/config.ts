@@ -1,6 +1,10 @@
 export const config = {
-  rpcUrl: "https://rpc.onyx.testnets.gno.land:443",
-  chainId: "onyx-1",
+  networkName: "Gno.land mainnet",
+  rpcUrl: "https://rpc.gno.land:443",
+  gnowebUrl: "https://gno.land",
+  realmUrl:
+    "https://gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth",
+  chainId: "gnoland-1",
   realmPath:
     "gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth",
   denom: "ugnot",

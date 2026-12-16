@@ -324,11 +324,11 @@ export async function checkRpc(): Promise<void> {
     }),
   });
   if (!response.ok) {
-    throw new Error(`Onyx RPC returned HTTP ${response.status}.`);
+    throw new Error(`${config.networkName} RPC returned HTTP ${response.status}.`);
   }
   const body: unknown = await response.json();
   if (!isRecord(body) || body.error || !isRecord(body.result)) {
-    throw new Error("Onyx RPC did not return a healthy status.");
+    throw new Error(`${config.networkName} RPC did not return a healthy status.`);
   }
   const nodeInfo = body.result.node_info;
   if (!isRecord(nodeInfo) || nodeInfo.network !== config.chainId) {
@@ -348,7 +348,7 @@ function rpcErrorText(value: unknown): string {
     if (typeof value.message === "string") return value.message;
     if (typeof value.data === "string") return value.data;
   }
-  return "Onyx RPC returned an invalid transaction-query response.";
+  return `${config.networkName} RPC returned an invalid transaction-query response.`;
 }
 
 async function jsonRpcResult(
@@ -369,17 +369,17 @@ async function jsonRpcResult(
       signal: controller.signal,
     });
     if (!response.ok) {
-      throw new Error(`Onyx RPC returned HTTP ${response.status}.`);
+      throw new Error(`${config.networkName} RPC returned HTTP ${response.status}.`);
     }
     const body: unknown = await response.json();
     if (!isRecord(body)) {
-      throw new Error("Onyx RPC returned an invalid transaction-query response.");
+      throw new Error(`${config.networkName} RPC returned an invalid transaction-query response.`);
     }
     if (body.error) {
       throw new Error(rpcErrorText(body.error));
     }
     if (!isRecord(body.result)) {
-      throw new Error("Onyx RPC did not return a transaction-query result.");
+      throw new Error(`${config.networkName} RPC did not return a transaction-query result.`);
     }
     return body.result;
   } finally {
@@ -459,7 +459,7 @@ async function verifyTransactionAtBlock(
   if (!Array.isArray(transactions)) {
     return {
       status: "unavailable",
-      message: "Onyx did not return transactions for the block containing this submission.",
+      message: `${config.networkName} did not return transactions for the block containing this submission.`,
     };
   }
 
@@ -478,14 +478,14 @@ async function verifyTransactionAtBlock(
     } catch {
       return {
         status: "unavailable",
-        message: "The browser could not verify the transaction in the Onyx block.",
+        message: `The browser could not verify the transaction in the ${config.networkName} block.`,
       };
     }
   }
   if (transactionIndex < 0) {
     return {
       status: "pending",
-      message: "The transaction is not present in the reported Onyx block yet.",
+      message: `The transaction is not present in the reported ${config.networkName} block yet.`,
     };
   }
 
@@ -497,7 +497,7 @@ async function verifyTransactionAtBlock(
   const outcome = transactionExecution(delivery);
   return outcome ?? {
     status: "unavailable",
-    message: "Onyx included the transaction but did not return its execution result.",
+    message: `${config.networkName} included the transaction but did not return its execution result.`,
   };
 }
 
@@ -545,13 +545,13 @@ export async function verifyTransaction(
       } catch {
         return {
           status: "unavailable",
-          message: "Onyx could not verify the transaction in its reported block.",
+          message: `${config.networkName} could not verify the transaction in its reported block.`,
         };
       }
     }
     return {
       status: "unavailable",
-      message: "Onyx returned a transaction without an execution result.",
+      message: `${config.networkName} returned a transaction without an execution result.`,
     };
   } catch (error) {
     if (signal?.aborted) {
@@ -563,7 +563,7 @@ export async function verifyTransaction(
       } catch {
         return {
           status: "unavailable",
-          message: "Onyx could not verify the transaction hash in its reported block.",
+          message: `${config.networkName} could not verify the transaction hash in its reported block.`,
         };
       }
     }
@@ -575,7 +575,7 @@ export async function verifyTransaction(
       if (other?.tx_index === "off") {
         return {
           status: "unavailable",
-          message: "Onyx transaction indexing is disabled and Adena supplied no block height.",
+          message: `${config.networkName} transaction indexing is disabled and Adena supplied no block height.`,
         };
       }
     } catch {
@@ -586,7 +586,7 @@ export async function verifyTransaction(
     }
     return {
       status: "pending",
-      message: "Onyx has not returned a committed transaction result yet.",
+      message: `${config.networkName} has not returned a committed transaction result yet.`,
     };
   }
 }
@@ -622,7 +622,7 @@ export async function waitForTransaction(
 
   let outcome: TransactionVerification = {
     status: "pending",
-    message: "Waiting for Onyx to confirm the transaction.",
+    message: `Waiting for ${config.networkName} to confirm the transaction.`,
   };
   while (now() - startedAt < maxDurationMs) {
     if (options.signal?.aborted) {
@@ -646,7 +646,7 @@ export async function waitForTransaction(
     : {
         status: "unavailable",
         message:
-          "Transaction status could not yet be verified because Onyx RPC is unavailable. Automatic checks ended; its safety hold remains active.",
+          `Transaction status could not yet be verified because ${config.networkName} RPC is unavailable. Automatic checks ended; its safety hold remains active.`,
       };
 }
 

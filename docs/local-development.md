@@ -57,5 +57,5 @@ with `Ctrl+C`.
   request ID, approvals, destination, completion eligibility, withdrawal
   lock, expiry, and cooldown).
 
-The local realm development account and Onyx wallet are separate. Do not use
-local development keys or local test accounts on Onyx.
+The local realm development account and mainnet deployment wallet are separate.
+Do not use local development keys or local test accounts on mainnet.

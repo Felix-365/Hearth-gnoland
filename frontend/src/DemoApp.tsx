@@ -95,7 +95,7 @@ export default function DemoApp() {
 
   const createVault = () => {
     dispatch({ type: "CREATE_VAULT" });
-    setNotice("SIMULATED: Sample vault created locally. Nothing was sent to Onyx.");
+    setNotice("SIMULATED: Sample vault created locally. Nothing was sent to Gno.land mainnet.");
   };
 
   const deposit = () => {
@@ -639,8 +639,8 @@ function Settings() {
       </section>
       <section className="section-grid demo-dashboard-grid">
         <article className="panel demo-panel">
-          <div className="eyebrow">DEPLOYED REALM · REFERENCE</div>
-          <h3>Gno.land · Onyx-1</h3>
+          <div className="eyebrow">MAINNET TARGET · REFERENCE</div>
+          <h3>Gno.land mainnet · {config.chainId}</h3>
           <div className="demo-detail-row"><span>Chain ID</span><strong>{config.chainId}</strong></div>
           <div className="demo-detail-row"><span>Realm path</span><strong>{config.realmPath}</strong></div>
           <div className="demo-detail-row"><span>RPC endpoint</span><strong>{config.rpcUrl}</strong></div>
@@ -659,7 +659,7 @@ function Settings() {
           </p>
           <div className="notice notice-info">
             This isolated demo never connects to Adena or submits transactions.
-            Return to the live app to use the wallet and Onyx RPC.
+            Return to the live app to use the wallet and Gno.land mainnet RPC.
           </div>
         </article>
       </section>

@@ -8,10 +8,11 @@ React frontend <-> Gno RPC <-> Hearth realm
 ```
 
 Adena is the browser signer; this repository never stores wallet keys or seed
-phrases. The realm is deployed at the configured address-based Onyx namespace.
-The frontend reads through the public Onyx RPC and submits contract calls only
-after a connected wallet approves them in Adena. The local CLI workflow is
-documented separately.
+phrases. The production realm path is the configured address-based mainnet
+namespace. The frontend reads through the public Gno.land mainnet RPC and
+submits contract calls only after a connected wallet approves them in Adena.
+The Onyx deployment is separate and does not provide mainnet state. Mainnet
+publication readiness is documented in [mainnet deployment readiness](mainnet-deployment.md).
 
 ## Realm behavior
 

@@ -393,7 +393,7 @@ async function connectAdenaOnce(
     state.account.chainId !== config.chainId
   ) {
     throw new Error(
-      `Select the Onyx testnet (${config.chainId}) in Adena before continuing.`,
+      `Select ${config.networkName} (${config.chainId}) in Adena before continuing.`,
     );
   }
   return state;
@@ -577,7 +577,7 @@ export function parseAdenaTransactionResponse(value: unknown): AdenaTransactionR
   if (check.status === "failure") {
     return {
       status: "submission-failed",
-      message: `The Onyx node rejected the transaction before execution: ${check.message}`,
+      message: `The ${config.networkName} node rejected the transaction before execution: ${check.message}`,
     };
   }
   if (deliver.status === "failure") {
@@ -627,7 +627,11 @@ export async function sendRealmCall(
   if (!provider) {
     return { status: "submission-failed", message: "Adena is no longer available." };
   }
-  if (!addressPattern.test(account.address) || network.chainId !== config.chainId) {
+  if (
+    !addressPattern.test(account.address) ||
+    account.chainId !== config.chainId ||
+    network.chainId !== config.chainId
+  ) {
     return {
       status: "submission-failed",
       message: "The current Adena account or network is not valid for this transaction.",
@@ -649,7 +653,7 @@ export async function sendRealmCall(
       await provider.DoContract({
         messages: [message],
         memo: `Hearth: ${func}`,
-        networkInfo: { chainId: network.chainId, rpcUrl: network.rpcUrl },
+        networkInfo: { chainId: config.chainId, rpcUrl: config.rpcUrl },
       }),
     );
   } catch (error) {

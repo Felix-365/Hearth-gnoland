@@ -15,8 +15,8 @@ const accountData = {
 };
 const networkData = {
   chainId: config.chainId,
-  networkName: "Onyx Testnet",
-  rpcUrl: "https://rpc.onyx.testnets.gno.land:443",
+  networkName: "Gno.land mainnet",
+  rpcUrl: "https://rpc.gno.land:443",
 };
 
 function success<T>(data: T) {
@@ -48,6 +48,23 @@ afterEach(() => {
 });
 
 describe("Adena response envelopes", () => {
+  it("uses the configured Gno.land mainnet endpoint and package", () => {
+    expect(config.chainId).toBe("gnoland-1");
+    expect(config.rpcUrl).toBe("https://rpc.gno.land:443");
+    expect(config.gnowebUrl).toBe("https://gno.land");
+    expect(config.realmUrl).toBe(
+      "https://gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth",
+    );
+    expect(config.realmPath).toBe(
+      "gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth",
+    );
+    expect(networkData).toEqual({
+      chainId: "gnoland-1",
+      networkName: "Gno.land mainnet",
+      rpcUrl: "https://rpc.gno.land:443",
+    });
+  });
+
   it("unwraps connection, account, and network response data", async () => {
     const diagnosticLog = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const adena = provider();
@@ -91,14 +108,14 @@ describe("Adena response envelopes", () => {
     const adena = provider({
       GetNetwork: vi.fn().mockResolvedValue(success({
         ...networkData,
-        chainId: "gnoland-1",
-        networkName: "Mainnet",
+        chainId: "onyx-1",
+        networkName: "Onyx Testnet",
       })),
     });
     vi.stubGlobal("window", { adena });
 
     await expect(connectAdena()).rejects.toThrow(
-      `Select the Onyx testnet (${config.chainId}) in Adena before continuing.`,
+      `Select ${config.networkName} (${config.chainId}) in Adena before continuing.`,
     );
     expect(adena.AddEstablish).toHaveBeenCalledTimes(1);
     expect(adena.GetAccount).toHaveBeenCalledTimes(1);
@@ -510,8 +527,39 @@ describe("Adena response envelopes", () => {
         },
       }],
       memo: "Hearth: Deposit",
-      networkInfo: { chainId: config.chainId, rpcUrl: networkData.rpcUrl },
+      networkInfo: { chainId: config.chainId, rpcUrl: config.rpcUrl },
     });
+  });
+
+  it("pins submissions to the configured mainnet RPC and rejects a mismatched account chain", async () => {
+    const adena = provider();
+    vi.stubGlobal("window", { adena });
+    const alternateWalletNetwork = {
+      ...networkData,
+      rpcUrl: "https://rpc.onyx.testnets.gno.land:443",
+    };
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: config.chainId },
+        alternateWalletNetwork,
+        "CreateVault",
+      ),
+    ).resolves.toMatchObject({ status: "confirmed" });
+    expect(adena.DoContract).toHaveBeenCalledWith(
+      expect.objectContaining({
+        networkInfo: { chainId: "gnoland-1", rpcUrl: "https://rpc.gno.land:443" },
+      }),
+    );
+
+    await expect(
+      sendRealmCall(
+        { address, chainId: "onyx-1" },
+        networkData,
+        "CreateVault",
+      ),
+    ).resolves.toMatchObject({ status: "submission-failed" });
+    expect(adena.DoContract).toHaveBeenCalledTimes(1);
   });
 
   it("recognizes a transaction with a failed delivery result", async () => {

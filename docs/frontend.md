@@ -23,24 +23,30 @@ Open the Vite URL with `?demo=1` (for example,
 prominently labelled **DEMO MODE — SIMULATED DATA**. Vault creation, the
 1.25 GNOT sample deposit, guardian setup, approvals, delay, and recovery
 completion change deterministic in-memory state only. The route does not mount
-the live app, contact Adena or Onyx, or submit transactions. Use `/` for the
-normal frontend and its genuine read-only RPC integration.
+the live app, contact Adena or Gno.land mainnet, or submit transactions. Use
+`/` for the normal frontend and its genuine read-only RPC integration.
 
 ## Network configuration
 
-`src/config.ts` is the single source for the Onyx RPC endpoint, chain ID,
-realm package path, and native denomination. `index.html` publishes the
-`gnoconnect:rpc` and `gnoconnect:chainid` metadata. The realm package path is
+`src/config.ts` is the single source for the Gno.land mainnet RPC endpoint,
+chain ID, gnoweb base URL, realm package path, and native denomination.
+`index.html` publishes the `gnoconnect:rpc` and `gnoconnect:chainid` metadata.
+The production network is `gnoland-1` at `https://rpc.gno.land:443`; gnoweb is
+`https://gno.land`. The intended realm path is
 `gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth`.
 
 The frontend checks the RPC's `status` response and chain ID, then probes the
 package with `vm/qpkg_json`. If the package cannot be queried, it shows an
 unavailable state and disables transactions instead of supplying demo data.
-On December 11, 2026, the configured RPC reported chain `onyx-1` at height
-1,778,458, and `vm/qpkg_json` confirmed the configured Hearth package exists.
-Read-only `qeval_json` queries confirmed the configured owner's vault exists,
-has 50,000 ugnot (0.05 GNOT), and has threshold 2. No transaction was sent as
-part of that verification.
+On December 16, 2026, the configured mainnet RPC reported `gnoland-1`.
+Read-only `vm/qpkgmeta_json` reported the intended Hearth package as absent,
+so no mainnet vault reads or transactions are available until it is published.
+The previous Onyx deployment and its vault state are not migrated to mainnet.
+No transaction was sent during these checks.
+
+Historical Onyx verification on December 11, 2026 found a deployed package
+and a vault with 50,000 ugnot (0.05 GNOT) and threshold 2. That observation is
+testnet-only, not mainnet state or a production readiness signal.
 
 Without a connected wallet, open **Recovery**, enter the vault owner's address,
 and choose **Load vault**. This performs live RPC queries and displays the
@@ -73,7 +79,7 @@ The following signatures are exported by `realm/hearth.gno`:
 ## Integration details and limits
 
 - Adena is detected through `window.adena`. The app requests an account with
-  `AddEstablish("Hearth", ["onyx-1"])`, accepts Adena's documented
+  `AddEstablish("Hearth", ["gnoland-1"])`, accepts Adena's documented
   `ALREADY_CONNECTED` response, then validates the response envelope and reads
   account/network fields from `GetAccount().data` and `GetNetwork().data`.
   Connection requests share one in-flight attempt and time out after 30
@@ -105,7 +111,7 @@ The following signatures are exported by `realm/hearth.gno`:
   imply failure. An explicit CheckTx error is a submission failure; a
   DeliverTx error is an on-chain failure; a successful DeliverTx is confirmed.
   Hash-only or otherwise incomplete responses remain pending until checked.
-- When a hash is available, Hearth queries Onyx `tx` with base64-encoded hash
+- When a hash is available, Hearth queries mainnet `tx` with base64-encoded hash
   bytes. If transaction indexing cannot find it and Adena provided a block
   height, Hearth verifies the hash against the block's transactions and reads
   the matching `block_results` delivery result. Pending or unavailable RPC
@@ -126,7 +132,7 @@ The following signatures are exported by `realm/hearth.gno`:
   collected from the returned value/object graph, with nil slices treated as
   empty.
 - The transaction code path is wired to the realm exports. It reports success
-  only after a successful commit delivery or an Onyx transaction query confirms
+  only after a successful commit delivery or a mainnet transaction query confirms
   execution. Unit tests use mock wallet/RPC responses and do not broadcast
   transactions. The CLI-assisted demonstration instructions are in
   [the hackathon demo guide](hackathon-demo.md).
@@ -136,9 +142,9 @@ The following signatures are exported by `realm/hearth.gno`:
 
 ## Railway Website deployment
 
-The frontend is a static React/Vite application. It calls the public Onyx RPC
-from the user's browser and uses Adena for wallet-approved transactions; it
-does not require a backend service or database.
+The frontend is a static React/Vite application. It calls the public
+Gno.land mainnet RPC from the user's browser and uses Adena for wallet-approved
+transactions; it does not require a backend service or database.
 
 For Railway, create one **Website** service from
 `Felix-365/Hearth-gnoland`, deploy the `main` branch, and set its root directory

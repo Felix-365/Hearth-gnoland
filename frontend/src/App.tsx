@@ -331,7 +331,7 @@ export default function App() {
           if (outcome.status === "confirmed" || outcome.status === "failed-on-chain") {
             if (!releasePendingAttempt(transaction.id, outcome.status)) {
               setTxPendingMessage(
-                "Onyx returned a final result, but Hearth could not clear the local transaction hold. Do not retry until it is resolved.",
+                `${config.networkName} returned a final result, but Hearth could not clear the local transaction hold. Do not retry until it is resolved.`,
               );
               return outcome;
             }
@@ -339,7 +339,7 @@ export default function App() {
             if (outcome.status === "confirmed") {
               setTxError("");
               setTxMessage(
-                `Transaction ${hash} confirmed on Onyx at block ${outcome.height ?? transaction.height ?? "unknown"}.`,
+                `Transaction ${hash} confirmed on ${config.networkName} at block ${outcome.height ?? transaction.height ?? "unknown"}.`,
               );
               void refreshVault(transaction.owner, transaction.recoveryLookup, true);
             } else {
@@ -601,7 +601,7 @@ export default function App() {
       setVault(null);
       setWallet(result);
       saveWalletSession();
-      setWalletMessage("Adena connected to Onyx testnet.");
+      setWalletMessage(`Adena connected to ${config.networkName}.`);
     } catch (error) {
       setWalletMessage(errorText(error));
       setWalletMessageIsError(true);
@@ -629,7 +629,7 @@ export default function App() {
     recoveryLookup = false,
   ): Promise<boolean> => {
     if (!wallet) {
-      setTxError("Connect Adena to the Onyx testnet before submitting a transaction.");
+      setTxError(`Connect Adena to ${config.networkName} before submitting a transaction.`);
       return false;
     }
     if (pendingStorageBlocked || pendingTransactionRef.current) {
@@ -639,7 +639,7 @@ export default function App() {
       return false;
     }
     if (rpcStatus !== "online") {
-      setTxError("The Onyx RPC is unavailable. Transactions are disabled until it responds.");
+      setTxError(`The ${config.networkName} RPC is unavailable. Transactions are disabled until it responds.`);
       return false;
     }
     const succeeded = await runWithInFlightGuard(txInFlight, async () => {
@@ -666,7 +666,7 @@ export default function App() {
           current.network.chainId !== config.chainId
         ) {
           setWallet(current);
-          throw new Error(`Select the Onyx testnet (${config.chainId}) in Adena before continuing.`);
+          throw new Error(`Select ${config.networkName} (${config.chainId}) in Adena before continuing.`);
         }
         attempt = {
           id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
@@ -698,7 +698,7 @@ export default function App() {
             );
             return false;
           }
-          setTxPendingMessage("Transaction submitted. Confirming on Onyx...");
+          setTxPendingMessage(`Transaction submitted. Confirming on ${config.networkName}...`);
         }
 
         if (result.status === "submission-failed") {
@@ -715,8 +715,8 @@ export default function App() {
         if (result.status === "rejected" || result.status === "unverified") {
           setTxPendingMessage(
             result.hash
-              ? "Transaction submitted. Confirming on Onyx..."
-              : `${result.message} Hearth cannot query Onyx without a transaction hash. The hold remains active to prevent an accidental duplicate.`,
+              ? `Transaction submitted. Confirming on ${config.networkName}...`
+              : `${result.message} Hearth cannot query ${config.networkName} without a transaction hash. The hold remains active to prevent an accidental duplicate.`,
           );
           return false;
         }
@@ -745,8 +745,8 @@ export default function App() {
           setTxError("");
           setTxMessage(
             result.hash
-              ? `Transaction ${result.hash} confirmed by Adena's Onyx commit response.`
-              : "Transaction confirmed by Adena's Onyx commit response.",
+              ? `Transaction ${result.hash} confirmed by Adena's ${config.networkName} commit response.`
+              : `Transaction confirmed by Adena's ${config.networkName} commit response.`,
           );
           void refreshVault(refreshOwner, recoveryLookup, true);
           return true;
@@ -814,7 +814,7 @@ export default function App() {
     }
     if (!pending.hash) {
       setTxPendingMessage(
-        "Adena returned no transaction hash, so Hearth cannot query Onyx yet. Check Adena or the Onyx explorer before clearing this hold.",
+        `Adena returned no transaction hash, so Hearth cannot query ${config.networkName} yet. Check Adena or gno.land before clearing this hold.`,
       );
       return;
     }
@@ -985,7 +985,7 @@ export default function App() {
           <div className="network-chip">
             <span className={`status-dot ${rpcStatus}`} />
             <div>
-              <strong>Onyx testnet</strong>
+              <strong>{config.networkName}</strong>
               <small>{config.chainId}</small>
             </div>
           </div>
@@ -1009,7 +1009,7 @@ export default function App() {
               {rpcStatus === "checking"
                 ? "RPC: checking"
                 : rpcStatus === "online"
-                  ? "RPC: Onyx testnet"
+                  ? `RPC: ${config.networkName}`
                   : "RPC: unavailable"}
             </div>
             {wallet && !networkMatches && (
@@ -1051,7 +1051,7 @@ export default function App() {
                   {walletMessage}
                 </div>
               )}
-              {rpcMessage && <div className="notice notice-error">Onyx RPC: {rpcMessage}</div>}
+              {rpcMessage && <div className="notice notice-error">{config.networkName} RPC: {rpcMessage}</div>}
               {realmAvailable === false && realmMessage && (
                 <div className="notice notice-error">
                   Hearth realm unavailable: {realmMessage}
@@ -1265,7 +1265,7 @@ function DashboardPage({
         />
       </section>
 
-      {loading && <div className="loading-line"><span />Reading vault state from Onyx…</div>}
+      {loading && <div className="loading-line"><span />Reading vault state from {config.networkName}…</div>}
       {wallet && vault?.exists === false && !loading && (
         <EmptyVault onCreate={onCreate} disabled={!canSubmit} />
       )}
@@ -1411,7 +1411,7 @@ function VaultPage({
           </form>
         </article>
       </section>
-      <p className="footnote">All displayed balances come from a live realm query. Transaction submission requires Adena and an available Onyx realm.</p>
+      <p className="footnote">All displayed balances come from a live realm query. Transaction submission requires Adena and an available {config.networkName} realm.</p>
     </>
   );
 }
@@ -1672,7 +1672,7 @@ function RecoveryPage({
         <div className="inline-warning"><strong>No vault found</strong><span>This address does not currently own a Hearth vault on the configured realm.</span></div>
       )}
       {!wallet && (
-        <div className="callout-note">Read-only status queries are public. Connect Adena on Onyx to submit guardian approvals or other actions.</div>
+        <div className="callout-note">Read-only status queries are public. Connect Adena on {config.networkName} to submit guardian approvals or other actions.</div>
       )}
     </>
   );
@@ -1694,13 +1694,20 @@ function SettingsPage({ wallet, rpcStatus }: { wallet: Wallet | null; rpcStatus:
         </article>
         <article className="panel settings-card">
           <div className="setting-icon blue">⌁</div>
-          <div><div className="eyebrow">NETWORK</div><h3>Onyx testnet</h3></div>
+          <div><div className="eyebrow">NETWORK</div><h3>{config.networkName}</h3></div>
           <div className="setting-value"><span className={`status-dot ${rpcStatus}`} /> {config.chainId}</div>
         </article>
         <article className="panel settings-card wide">
           <div className="setting-icon violet">◈</div>
           <div><div className="eyebrow">HEARTH REALM</div><h3>Configured package</h3></div>
-          <div className="setting-value mono">{config.realmPath}</div>
+          <a
+            className="setting-value mono"
+            href={config.realmUrl}
+            target="_blank"
+            rel="noreferrer"
+          >
+            {config.realmPath}
+          </a>
           <p className="panel-copy">The application reads live data from the configured realm. If it is not deployed, the UI reports that state rather than showing demo values.</p>
         </article>
         <article className="panel settings-card wide security-card">
@@ -1718,7 +1725,7 @@ function ConnectPrompt() {
     <div className="empty-state">
       <div className="empty-icon">◉</div>
       <h3>Connect your wallet</h3>
-      <p>Connect Adena on Onyx testnet to view your vault and manage native GNOT.</p>
+      <p>Connect Adena on {config.networkName} to view your vault and manage native GNOT.</p>
     </div>
   );
 }

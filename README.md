@@ -6,14 +6,14 @@ configured guardian threshold to recover vault ownership after an on-chain
 challenge delay.
 
 The project contains the Gno realm and contract tests, plus a React frontend
-that reads live realm data through the Onyx RPC.
+that reads realm data through the Gno.land mainnet RPC.
 
 ## Technology
 
 - Gno realm and local development toolchain
 - Gno RPC
 - React, TypeScript, and Vite frontend
-- Adena wallet integration for user-approved Onyx transactions
+- Adena wallet integration for user-approved Gno.land mainnet transactions
 
 ## How it works
 
@@ -29,16 +29,20 @@ that reads live realm data through the Onyx RPC.
 See [Architecture](docs/architecture.md) for the recovery rules and trust
 assumptions.
 
-## Onyx testnet deployment
+## Gno.land mainnet production target
 
-- Chain ID: `onyx-1`
-- RPC: <https://rpc.onyx.testnets.gno.land:443>
+- Chain ID: `gnoland-1`
+- RPC: <https://rpc.gno.land:443>
+- Gnoweb: <https://gno.land>
 - Realm path: `gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth`
 - Realm page: <https://gno.land/r/g16ytrevvtscek93vpyy3qq93nns6hc54myaskvt/hearth>
 
-The realm path was confirmed on Onyx by a read-only RPC query on 2026-12-11.
-See [the demo and submission guide](docs/hackathon-demo.md) for the observed
-on-chain state, safe CLI workflow, and evidence checklist.
+The realm path is the existing address-based namespace and has not been
+changed. A read-only mainnet check on 2026-12-16 found the package absent;
+the Onyx deployment is a separate chain and its vault state does not carry
+over. See [mainnet deployment readiness](docs/mainnet-deployment.md) before
+publishing, and [the historical Onyx demo guide](docs/hackathon-demo.md) for
+testnet-only evidence.
 
 ## Development
 
@@ -46,7 +50,7 @@ See [Local development](docs/local-development.md) and [Architecture](docs/archi
 
 ## Frontend
 
-The frontend lives in `frontend/`. It reads vault state from Onyx without
+The frontend lives in `frontend/`. It reads vault state from mainnet without
 inventing data. The Recovery page's owner-address lookup can be used for
 read-only inspection without connecting a wallet. The live app uses Adena for
 user-approved contract transactions; test runs do not broadcast transactions.
@@ -55,7 +59,7 @@ For a no-wallet walkthrough, run the frontend and open
 `http://localhost:5174/?demo=1` (or append `?demo=1` to the Vite URL it prints).
 This isolated route is labelled **DEMO MODE — SIMULATED DATA** and only changes
 deterministic local sample state; it makes no RPC calls and submits no
-transactions. Demo values are not Onyx data or evidence of an on-chain action.
+transactions. Demo values are not mainnet data or evidence of an on-chain action.
 
 For the hackathon demonstration, inspect live state in the frontend and use the
 documented WSL `gnokey` templates for CLI-assisted contract interactions.
